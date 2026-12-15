@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0d0f1f">
+<title>코골이 노트</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.css">
+<style>
+:root{--bg:#0d0f1f;--card:#171a31;--line:#262a4a;--ink:#eef0ff;--sub:#9aa0c8;--snore:#ff7a59;--mid:#ffb35c;--soft:#7d93ff;color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Pretendard,system-ui,-apple-system,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+main{max-width:560px;margin:0 auto;padding:20px 16px 48px}
+h1{font-size:28px;line-height:1.1;margin:0}h2{font-size:18px;margin:28px 0 12px}
+button{font:inherit;color:inherit;border:0;border-radius:14px;min-height:44px;padding:0 16px;background:var(--card);cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid var(--soft);outline-offset:2px}
+.sub{color:var(--sub);font-size:14px}.card{background:var(--card);border-radius:18px;padding:16px}
+.view{display:none}.view.on{display:block}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+
+<!-- 홈 -->
+<style>
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.hero{display:grid;place-items:center;padding:36px 0 20px}
+.go{width:min(62vw,240px);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffe9c7,#f4c27a 45%,#c98a3c);color:#2a1a05;font-size:22px;font-weight:800;box-shadow:0 0 0 14px #ffffff08,0 0 0 30px #ffffff05,0 20px 60px #f4c27a33}
+.go small{display:block;font-size:14px;font-weight:600;opacity:.75}
+.tips{margin:0;padding:0;list-style:none;display:grid;gap:8px}.tips li{font-size:14px;color:var(--sub);padding-left:18px;position:relative}.tips li::before{content:"";position:absolute;left:4px;top:9px;width:6px;height:6px;border-radius:50%;background:var(--soft)}
+.sens{display:flex;align-items:center;gap:12px;margin-top:14px}.sens input{flex:1;accent-color:var(--soft);height:44px}
+.hist{display:grid;gap:8px}.hist button{display:flex;justify-content:space-between;align-items:center;text-align:left;padding:12px 16px;min-height:60px;width:100%}
+.hist b{display:block;font-size:15px}.hist span{font-size:13px;color:var(--sub)}.sc{font-size:20px;font-weight:800}
+.wakebox{margin-top:10px;display:grid;gap:12px}
+.sw{display:flex;align-items:center;justify-content:space-between;gap:14px;cursor:pointer}.sw b{display:block;font-size:16px}.sw .sub{display:block;margin-top:2px}
+.sw input{position:absolute;opacity:0;width:1px;height:1px}
+.sw i{flex:none;width:52px;height:32px;border-radius:16px;background:#2b3058;position:relative;transition:background .2s}
+.sw i::after{content:"";position:absolute;left:4px;top:4px;width:24px;height:24px;border-radius:50%;background:#cfd3f5;transition:transform .2s}
+.sw input:checked+i{background:var(--soft)}.sw input:checked+i::after{transform:translateX(20px);background:#fff}
+.sw input:focus-visible+i{outline:2px solid var(--soft);outline-offset:2px}
+.ghost{background:transparent;border:1px solid var(--line);color:var(--sub);font-size:14px}
+</style>
+<section id="home" class="view on">
+  <div class="top"><div><h1>코골이 노트</h1><p class="sub" id="today" style="margin:4px 0 0"></p></div><button class="ghost" id="demoBtn">예시 리포트</button></div>
+  <div class="hero"><button class="go" id="startBtn">측정 시작<small>잠들기 전에 눌러요</small></button></div>
+  <div class="card">
+    <ul class="tips">
+      <li>충전기에 꽂고 머리맡 30cm~1m 거리에 두세요.</li>
+      <li>측정 중에는 화면이 켜져 있어야 해요. 어둡게 하기 버튼을 쓰면 눈부시지 않아요.</li>
+      <li>방해금지 모드를 켜면 알림 소리가 섞이지 않아요.</li>
+      <li>녹음은 이 폰에만 저장되고 어디에도 보내지 않아요.</li>
+    </ul>
+    <div class="sens"><label for="sens" class="sub">감도</label><input type="range" id="sens" min="6" max="20" step="1"><span class="sub" id="sensTxt"></span></div>
+  </div>
+  <div class="card wakebox">
+    <label class="sw"><span><b>깨우기 모드</b><span class="sub">코골이가 들리면 진동으로 깨워요. 1분 안에 또 골면 더 길게 울려요.</span></span><input type="checkbox" id="wakeSw" role="switch"><i></i></label>
+    <button class="ghost" id="testVib">진동 시험해 보기</button>
+  </div>
+  <h2>지난 기록</h2>
+  <div class="hist" id="hist"><p class="sub">아직 기록이 없어요.</p></div>
+</section>
+
+<!-- 측정 중 -->
+<style>
+.clock{font-size:64px;font-weight:800;letter-spacing:-1px;line-height:1;text-align:center;margin:28px 0 6px;font-variant-numeric:tabular-nums}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:20px 0}
+.stats div{background:var(--card);border-radius:14px;padding:12px;text-align:center}.stats b{display:block;font-size:24px;font-variant-numeric:tabular-nums}.stats span{font-size:12px;color:var(--sub)}
+#live{width:100%;height:150px;display:block;background:var(--card);border-radius:18px}
+.row{display:flex;gap:8px;margin-top:16px}.row button{flex:1}
+.stop{background:#3a1f2a;color:#ffb4a3}
+#dim{position:fixed;inset:0;background:#000;display:none;place-items:center;z-index:9;color:#3a3a46;font-size:48px;font-weight:700;font-variant-numeric:tabular-nums}
+#dim.on{display:grid}#dim small{display:block;font-size:14px;text-align:center;font-weight:500}
+.warn{font-size:13px;color:var(--mid);text-align:center;min-height:20px}
+</style>
+<section id="rec" class="view">
+  <p class="sub" style="text-align:center;margin:0">측정 중 · <span id="recStart"></span> 시작</p>
+  <div class="clock" id="elapsed">0:00:00</div>
+  <p class="warn" id="wakeTxt"></p>
+  <p class="sub" id="wakeInfo" style="text-align:center;margin:0 0 10px"></p>
+  <canvas id="live"></canvas>
+  <p class="sub" style="font-size:12px;margin:6px 2px 0">최근 30초 소리 크기 · 점선은 감지 기준 · 주황은 코골이로 판단한 소리</p>
+  <div class="stats"><div><b id="cSnore">0</b><span>코골이</span></div><div><b id="cOther">0</b><span>기타 소리</span></div><div><b id="cClip">0</b><span>저장한 녹음</span></div></div>
+  <div class="row"><button id="dimBtn">화면 어둡게</button><button class="stop" id="stopBtn">일어났어요</button></div>
+</section>
+<div id="dim"><div><span id="dimClock"></span><small>화면을 누르면 돌아가요</small></div></div>
+
+<!-- 리포트 -->
+<style>
+.rhead{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.score{display:grid;grid-template-columns:auto 1fr;gap:16px;align-items:center;margin:16px 0}
+.ring{width:112px;aspect-ratio:1;border-radius:50%;display:grid;place-items:center;text-align:center}
+.ring b{display:block;font-size:34px;line-height:1}.ring span{font-size:12px;color:var(--sub)}
+.big{font-size:22px;font-weight:800;margin:0}
+.kv{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.kv div{background:var(--card);border-radius:14px;padding:10px 12px}.kv b{display:block;font-size:18px}.kv span{font-size:12px;color:var(--sub)}
+.chart{background:var(--card);border-radius:18px;padding:16px 12px 10px;margin-top:16px}
+.bars{display:flex;align-items:flex-end;gap:2px;height:170px;border-bottom:1px solid var(--line)}
+.bars button{flex:1;padding:0;min-height:0;height:100%;border-radius:4px 4px 0 0;background:transparent;display:flex;align-items:flex-end}
+.bars i{display:block;width:100%;border-radius:4px 4px 0 0;background:#2b3058;min-height:3px}
+.bars button.sel i{outline:2px solid var(--ink)}
+.axis{display:flex;justify-content:space-between;font-size:12px;color:var(--sub);margin-top:6px}
+.legend{display:flex;gap:14px;font-size:12px;color:var(--sub);margin-top:8px;flex-wrap:wrap}.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.clips{display:grid;gap:6px}.clips button{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:10px 14px}
+.clips .pl{width:34px;height:34px;border-radius:50%;background:var(--snore);color:#1d0e08;display:grid;place-items:center;font-size:13px;flex:none}
+.clips button.playing .pl{background:var(--ink)}
+.note{font-size:13px;color:var(--mid);margin:12px 0 0}
+.demo{font-size:12px;color:var(--sub);border:1px dashed var(--line);border-radius:10px;padding:6px 10px;display:inline-block;margin-top:8px}
+</style>
+<section id="report" class="view">
+  <div class="rhead"><button class="ghost" id="backBtn">← 홈</button><button class="ghost" id="delBtn">기록 삭제</button></div>
+  <div id="rbody"></div>
+  <h2 id="clipTitle">녹음 듣기</h2>
+  <div class="clips" id="clips"></div>
+</section>
+
+<!-- 확인창 -->
+<style>
+#modal{position:fixed;inset:0;background:#000a;display:none;place-items:center;padding:16px;z-index:20}#modal.on{display:grid}
+#modal .card{max-width:360px;width:100%}#modal .row button:last-child{background:#5a2433}
+#toast{position:fixed;left:16px;right:16px;bottom:20px;max-width:520px;margin:0 auto;background:#2b2f55;padding:12px 16px;border-radius:14px;font-size:14px;display:none;z-index:30}#toast.on{display:block}
+</style>
+<div id="modal"><div class="card"><p id="mText" style="margin:0 0 4px"></p><div class="row"><button id="mNo">취소</button><button id="mYes">삭제</button></div></div></div>
+<div id="toast"></div>
+</main>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const pad=n=>String(n).padStart(2,'0');
+const hm=t=>{const d=new Date(t);return pad(d.getHours())+':'+pad(d.getMinutes())};
+const dur=m=>{m=Math.round(m);return m>=60?Math.floor(m/60)+'시간 '+(m%60)+'분':m+'분'};
+const day=t=>new Date(t).toLocaleDateString('ko-KR',{month:'long',day:'numeric',weekday:'short'});
+function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),4500)}
+function show(id){document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id===id));scrollTo(0,0)}
+
+/* ---------- 저장소 (IndexedDB) ---------- */
+let db=null;
+const rq=r=>new Promise((ok,no)=>{r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+function openDB(){return new Promise((ok,no)=>{const r=indexedDB.open('snore-note',1);r.onupgradeneeded=()=>{const d=r.result;d.createObjectStore('sessions',{keyPath:'id'});d.createObjectStore('clips',{keyPath:'id',autoIncrement:true}).createIndex('sid','sid')};r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}
+const store=(n,m='readonly')=>db.transaction(n,m).objectStore(n);
+async function putSession(s){if(db)try{await rq(store('sessions','readwrite').put(s))}catch(e){}}
+async function allSessions(){if(!db)return[];try{return(await rq(store('sessions').getAll())).sort((a,b)=>b.start-a.start)}catch(e){return[]}}
+async function clipsOf(sid){if(!db)return[];try{return(await rq(store('clips').index('sid').getAll(sid))).sort((a,b)=>a.t-b.t)}catch(e){return[]}}
+async function delSession(sid){const cs=await clipsOf(sid);const tx=db.transaction(['sessions','clips'],'readwrite');tx.objectStore('sessions').delete(sid);cs.forEach(c=>tx.objectStore('clips').delete(c.id));await new Promise(ok=>{tx.oncomplete=ok;tx.onerror=ok})}
+
+/* ---------- 설정 ---------- */
+let sens=10;try{sens=+localStorage.getItem('sens')||10}catch(e){}
+const sensLabel=v=>v<=8?'예민하게':v>=15?'둔하게':'보통';
+$('#sens').value=sens;$('#sensTxt').textContent=sensLabel(sens);
+$('#sens').addEventListener('input',e=>{sens=+e.target.value;$('#sensTxt').textContent=sensLabel(sens);try{localStorage.setItem('sens',sens)}catch(_){}});
+$('#today').textContent=day(Date.now());
+let wakeMode=false;try{wakeMode=localStorage.getItem('wake')==='1'}catch(e){}
+$('#wakeSw').checked=wakeMode;
+$('#wakeSw').addEventListener('change',e=>{wakeMode=e.target.checked;try{localStorage.setItem('wake',wakeMode?'1':'0')}catch(_){}});
+$('#testVib').addEventListener('click',()=>{if(!navigator.vibrate||!navigator.vibrate([400,200,400]))toast('이 브라우저에서는 진동을 쓸 수 없어요. 무음·진동 설정도 확인해 주세요.')});
+let lastBuzz=0;
+function buzz(){
+  if(!S||!S.wake||!navigator.vibrate)return;
+  const now=Date.now();if(now-lastBuzz<15000)return;// 연달아 울리지 않게 15초 쉬기
+  const again=lastBuzz&&now-lastBuzz<75000;
+  navigator.vibrate(again?[800,200,800,200,800,200,800]:[400,200,400]);
+  lastBuzz=now;S.wakes++;
+  $('#wakeInfo').textContent=`깨우기 모드 켜짐 · ${S.wakes}번 깨웠어요`;
+}
+
+/* ---------- 측정 ---------- */
+let S=null,st=null,ctx,stream,an,tbuf,fbuf,timer,rec=null,segTimer,segs=[],wake=null,stopping=false,clipCount=0,saves=[];
+const hist=[];// 실시간 그래프용 [db,floor,th,isSnore]
+
+async function wakeOn(){
+  if(!('wakeLock' in navigator)){$('#wakeTxt').textContent='이 브라우저는 화면 켜짐 유지를 지원하지 않아요. 화면 자동 꺼짐 시간을 길게 바꿔 주세요.';return}
+  try{wake=await navigator.wakeLock.request('screen');$('#wakeTxt').textContent='';wake.addEventListener('release',()=>{wake=null})}
+  catch(e){$('#wakeTxt').textContent='화면 켜짐 유지를 못 켰어요. 화면이 꺼지면 측정이 멈출 수 있어요.'}
+}
+document.addEventListener('visibilitychange',()=>{if(S&&!stopping&&document.visibilityState==='visible'&&!wake)wakeOn()});
+addEventListener('beforeunload',e=>{if(S&&!stopping){e.preventDefault();e.returnValue=''}});
+
+async function start(){
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){toast('이 주소에서는 마이크를 쓸 수 없어요. https 주소로 열어 주세요.');return}
+  try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}})}
+  catch(e){toast('마이크 권한이 필요해요. 주소창 왼쪽 아이콘에서 마이크를 허용해 주세요.');return}
+  ctx=new (window.AudioContext||window.webkitAudioContext)();
+  if(ctx.state==='suspended')await ctx.resume();
+  an=ctx.createAnalyser();an.fftSize=2048;an.smoothingTimeConstant=0;
+  ctx.createMediaStreamSource(stream).connect(an);
+  tbuf=new Float32Array(an.fftSize);fbuf=new Float32Array(an.frequencyBinCount);
+  const now=Date.now();
+  S={id:now,start:now,end:now,events:[],levels:[],gaps:[],other:0,sens,wake:wakeMode,wakes:0};
+  lastBuzz=0;$('#wakeInfo').textContent=wakeMode?'깨우기 모드 켜짐 · 코골이가 들리면 진동해요':'';
+  st={floor:null,inEv:false,evStart:0,above:0,below:0,peak:-100,lo:0,n:0,cands:[],mSum:0,mN:0,mStart:now,last:now};
+  stopping=false;clipCount=0;segs=[];saves=[];hist.length=0;
+  $('#recStart').textContent=hm(now);$('#cSnore').textContent=0;$('#cOther').textContent=0;$('#cClip').textContent=0;
+  show('rec');sizeCanvas();
+  timer=setInterval(tick,100);
+  startSeg();wakeOn();putSession(S);
+}
+
+function tick(){
+  const now=Date.now();
+  if(now-st.last>5000)S.gaps.push([st.last,now]);// 화면이 꺼지는 등으로 멈췄던 구간
+  st.last=now;
+  an.getFloatTimeDomainData(tbuf);
+  let s=0;for(let i=0;i<tbuf.length;i++)s+=tbuf[i]*tbuf[i];
+  const d=10*Math.log10(s/tbuf.length+1e-12);
+  an.getFloatFrequencyData(fbuf);
+  const hz=ctx.sampleRate/an.fftSize;let lo=0,all=0;
+  for(let i=1;i<fbuf.length;i++){const f=i*hz;if(f>4000)break;const p=Math.pow(10,fbuf[i]/10);all+=p;if(f>=60&&f<=500)lo+=p}
+  const ratio=all?lo/all:0;
+  // 배경 소음(바닥값) 추적: 조용할 땐 따라 내려가고, 계속 시끄러우면 천천히 올라감
+  if(st.floor===null)st.floor=d;
+  else if(d<st.floor+3)st.floor+=(d-st.floor)*0.02;else st.floor+=0.01;
+  const th=st.floor+sens;
+  if(!st.inEv){
+    if(d>th){if(++st.above>=3){st.inEv=true;st.evStart=now-300;st.peak=d;st.lo=ratio;st.n=1;st.below=0}}else st.above=0;
+  }else{
+    st.peak=Math.max(st.peak,d);st.lo+=ratio;st.n++;
+    if(d<th-2){if(++st.below>=3)endEv(now-300)}else st.below=0;
+    if(st.inEv&&now-st.evStart>6000)endEv(now);
+  }
+  // 분 단위 평균
+  st.mSum+=d;st.mN++;
+  if(now-st.mStart>=60000){S.levels.push(Math.round(st.mSum/st.mN));st.mSum=0;st.mN=0;st.mStart=now;S.end=now;putSession(S)}
+  hist.push([d,st.floor,th,st.inEv?2:0]);if(hist.length>300)hist.shift();
+  const e=now-S.start;$('#elapsed').textContent=Math.floor(e/3600000)+':'+pad(Math.floor(e/60000)%60)+':'+pad(Math.floor(e/1000)%60);
+  if(document.getElementById('dim').classList.contains('on'))$('#dimClock').textContent=hm(now);
+  draw();
+}
+
+function endEv(t){
+  st.inEv=false;st.above=0;
+  const d=(t-st.evStart)/1000,lowAvg=st.lo/st.n,p=Math.round(st.peak-st.floor);
+  if(d<0.3)return;
+  if(d>4||lowAvg<0.45){S.other++;$('#cOther').textContent=S.other;return}
+  const c={t:st.evStart,d:+d.toFixed(1),p,s:0};st.cands.push(c);if(st.cands.length>10)st.cands.shift();
+  const k=st.cands.length,C=st.cands;
+  const gap=(a,b)=>(b.t-a.t)/1000,ok=g=>g>=2&&g<=10;
+  let mark=[];
+  if(k>=3){const g1=gap(C[k-3],C[k-2]),g2=gap(C[k-2],C[k-1]);if(ok(g1)&&ok(g2)&&g2/g1>0.5&&g2/g1<2)mark=[C[k-3],C[k-2],C[k-1]]}
+  if(!mark.length&&k>=2&&C[k-2].s&&ok(gap(C[k-2],C[k-1])))mark=[C[k-1]];
+  // 깨우기 모드에선 2번만 반복돼도 코골이로 보고 더 빨리 깨움
+  if(!mark.length&&S.wake&&k>=2&&ok(gap(C[k-2],C[k-1])))mark=[C[k-2],C[k-1]];
+  if(!mark.length){S.other++;$('#cOther').textContent=S.other;return}
+  mark.forEach(m=>{if(!m.s){if(m!==c){S.other=Math.max(0,S.other-1)}m.s=1;S.events.push({t:m.t,d:m.d,p:m.p})}});
+  // 그래프에서 최근 소리를 코골이 색으로
+  for(let i=hist.length-1,n=0;i>=0&&n<Math.round(d*10)+3;i--,n++)if(hist[i][3]===2||hist[i][3]===0&&hist[i][0]>hist[i][2])hist[i][3]=1;
+  for(const h of hist)if(h[3]===2)h[3]=0;
+  $('#cSnore').textContent=S.events.length;$('#cOther').textContent=S.other;
+  buzz();
+}
+
+/* 10초 단위로 녹음해 두고, 코골이가 들어간 조각만 저장 */
+function startSeg(){
+  if(!window.MediaRecorder||!stream)return;
+  let r;try{r=new MediaRecorder(stream,{audioBitsPerSecond:24000})}catch(e){try{r=new MediaRecorder(stream)}catch(_){return}}
+  const seg={t:Date.now(),end:0,chunks:[],blob:null};
+  r.ondataavailable=e=>{if(e.data&&e.data.size)seg.chunks.push(e.data)};
+  r.onstop=()=>{seg.end=Date.now();seg.blob=new Blob(seg.chunks,{type:r.mimeType||'audio/webm'});segs.push(seg);flushSegs(false)};
+  r.start();rec=r;
+  segTimer=setTimeout(()=>{if(rec===r&&r.state!=='inactive'){r.stop();if(!stopping)startSeg()}},10000);
+}
+function flushSegs(final){
+  while(segs.length>(final?0:3)){
+    const g=segs.shift();
+    const hit=S.events.some(e=>e.t+e.d*1000>=g.t&&e.t<=g.end);
+    if(hit&&clipCount<300&&db&&g.blob.size){
+      clipCount++;$('#cClip').textContent=clipCount;
+      saves.push(rq(store('clips','readwrite').add({sid:S.id,t:g.t,end:g.end,blob:g.blob})).catch(()=>{}));
+    }
+  }
+}
+
+async function stop(){
+  if(!S||stopping)return;stopping=true;
+  clearInterval(timer);clearTimeout(segTimer);
+  if(st.inEv)endEv(Date.now());
+  if(rec&&rec.state!=='inactive')await new Promise(ok=>{rec.addEventListener('stop',ok,{once:true});rec.stop()});
+  flushSegs(true);await Promise.all(saves);
+  if(st.mN)S.levels.push(Math.round(st.mSum/st.mN));
+  S.end=Date.now();
+  stream.getTracks().forEach(t=>t.stop());try{await ctx.close()}catch(e){}
+  if(wake)try{await wake.release()}catch(e){}
+  $('#dim').classList.remove('on');
+  await putSession(S);
+  const s=S;S=null;
+  openReport(s);
+}
+
+/* 실시간 그래프 */
+const cv=$('#live');let cw=0,ch=0;
+function sizeCanvas(){const r=devicePixelRatio||1;cw=cv.clientWidth;ch=cv.clientHeight;cv.width=cw*r;cv.height=ch*r;cv.getContext('2d').setTransform(r,0,0,r,0,0)}
+const liveRO=new ResizeObserver(()=>{if(cv.clientWidth)sizeCanvas()});liveRO.observe(cv);
+function draw(){
+  if(!cw)return;const g=cv.getContext('2d');g.clearRect(0,0,cw,ch);
+  const y=v=>ch-8-Math.max(0,Math.min(1,(v+90)/80))*(ch-16),bw=cw/300;
+  hist.forEach((h,i)=>{g.fillStyle=h[3]===1?'#ff7a59':h[3]===2?'#ffb35c':'#4a5290';const top=y(h[0]);g.fillRect(i*bw,top,Math.max(1,bw-.5),ch-8-top)});
+  const L=hist[hist.length-1];if(!L)return;
+  g.strokeStyle='#eef0ff88';g.setLineDash([4,4]);g.beginPath();g.moveTo(0,y(L[2]));g.lineTo(cw,y(L[2]));g.stroke();g.setLineDash([]);
+}
+
+/* ---------- 리포트 ---------- */
+let cur=null,curClips=[],urls=[],audio=new Audio(),selBin=-1;
+function analyze(s){
+  const ev=s.events.slice().sort((a,b)=>a.t-b.t);
+  const eps=[];for(const e of ev){const l=eps[eps.length-1];if(l&&e.t-l.e<60000){l.e=e.t+e.d*1000;l.n++;l.p+=e.p}else eps.push({s:e.t,e:e.t+e.d*1000,n:1,p:e.p})}
+  const snoreMin=eps.reduce((a,x)=>a+(x.e-x.s),0)/60000;
+  const gapMin=s.gaps.reduce((a,g)=>a+(g[1]-g[0]),0)/60000;
+  const totalMin=Math.max(0,(s.end-s.start)/60000-gapMin);
+  const avgP=ev.length?ev.reduce((a,e)=>a+e.p,0)/ev.length:0;
+  const factor=avgP<12?1:avgP<20?1.5:2;
+  return{ev,eps,snoreMin,totalMin,gapMin,avgP,score:Math.round(snoreMin*factor),pct:totalMin?snoreMin/totalMin*100:0};
+}
+const grade=sc=>sc<10?['조용한 밤','#7d93ff']:sc<25?['약간 골았어요','#ffd27a']:sc<50?['꽤 골았어요','#ffb35c']:['많이 골았어요','#ff7a59'];
+const loud=p=>p<12?'약하게':p<20?'보통':'크게';
+const binColor=p=>p<12?'#ffd27a':p<20?'#ffb35c':'#ff7a59';
+
+async function openReport(s,demo){
+  cur=s;selBin=-1;audio.pause();urls.forEach(u=>URL.revokeObjectURL(u));urls=[];
+  curClips=demo?[]:await clipsOf(s.id);
+  const a=analyze(s),[gt,gc]=grade(a.score);
+  const span=s.end-s.start,bin=(span<2*3600000?5:10)*60000,nb=Math.max(1,Math.ceil(span/bin));
+  const bins=Array.from({length:nb},()=>({sec:0,p:0,n:0}));
+  a.ev.forEach(e=>{const i=Math.min(nb-1,Math.floor((e.t-s.start)/bin));bins[i].sec+=e.d;bins[i].p+=e.p;bins[i].n++});
+  const mx=Math.max(20,...bins.map(b=>b.sec));
+  const ticks=[];const first=new Date(s.start);first.setMinutes(0,0,0);for(let t=first.getTime()+3600000;t<s.end;t+=3600000)ticks.push(t);
+  const step=Math.max(1,Math.ceil(ticks.length/5));
+  $('#rbody').innerHTML=`
+    <p class="sub" style="margin:16px 0 0">${day(s.start)} · ${hm(s.start)} ~ ${hm(s.end)}</p>
+    ${demo?'<span class="demo">예시 데이터예요. 실제 녹음은 없어요.</span>':''}
+    <div class="score"><div class="ring" style="background:radial-gradient(closest-side,var(--bg) 78%,transparent 80%),conic-gradient(${gc} ${Math.min(100,a.score)}%,#262a4a 0)"><div><b>${a.score}</b><span>코골이 점수</span></div></div>
+      <div><p class="big" style="color:${gc}">${gt}</p><p class="sub" style="margin:4px 0 0">${a.ev.length?`코골이 ${a.ev.length}번, ${a.eps.length}번의 구간에서 평균 ${loud(a.avgP)} 골았어요.`:'감지된 코골이가 없어요.'}</p></div></div>
+    <div class="kv"><div><b>${dur(a.totalMin)}</b><span>측정 시간</span></div><div><b>${dur(a.snoreMin)}</b><span>코골이 시간</span></div><div><b>${a.pct.toFixed(1)}%</b><span>코골이 비율</span></div></div>
+    <div class="chart"><div class="bars" id="bars">${bins.map((b,i)=>`<button data-i="${i}" aria-label="${hm(s.start+i*bin)} 코골이 ${Math.round(b.sec)}초"><i style="height:${b.sec?Math.max(4,b.sec/mx*100):0}%;${b.n?'background:'+binColor(b.p/b.n):''}"></i></button>`).join('')}</div>
+      <div class="axis"><span>${hm(s.start)}</span>${ticks.filter((t,i)=>i%step===0).map(t=>`<span>${hm(t)}</span>`).join('')}<span>${hm(s.end)}</span></div>
+      <div class="legend"><span><i style="background:#ffd27a"></i>약하게</span><span><i style="background:#ffb35c"></i>보통</span><span><i style="background:#ff7a59"></i>크게</span><span>막대를 누르면 그 시간대 녹음만 보여요</span></div></div>
+    ${s.wake?`<p class="note" style="color:var(--sub)">깨우기 모드로 측정했어요 · 진동으로 ${s.wakes||0}번 깨웠어요.</p>`:''}
+    ${a.gapMin>=1?`<p class="note">측정이 ${dur(a.gapMin)} 동안 멈췄어요. 화면이 꺼졌거나 다른 앱으로 넘어갔을 수 있어요.</p>`:''}`;
+  $('#bars').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const i=+b.dataset.i;selBin=selBin===i?-1:i;document.querySelectorAll('#bars button').forEach(x=>x.classList.toggle('sel',+x.dataset.i===selBin));renderClips(bin)});
+  renderClips(bin);show('report');
+}
+function renderClips(bin){
+  const s=cur;let list=curClips;
+  if(selBin>=0){const a=s.start+selBin*bin,b=a+bin;list=curClips.filter(c=>c.end>=a&&c.t<b)}
+  $('#clipTitle').textContent=selBin>=0?`${hm(s.start+selBin*bin)} 녹음`:'녹음 듣기';
+  if(!list.length){$('#clips').innerHTML=`<p class="sub">${curClips.length?'이 시간대에는 저장된 녹음이 없어요.':'저장된 녹음이 없어요.'}</p>`;return}
+  $('#clips').innerHTML=list.map(c=>{const ev=s.events.filter(e=>e.t+e.d*1000>=c.t&&e.t<=c.end);const p=ev.length?Math.max(...ev.map(e=>e.p)):0;
+    return`<button data-id="${c.id}"><span class="pl">▶</span><span><b>${hm(c.t)}</b> <span class="sub">${Math.round((c.end-c.t)/1000)}초 · 코골이 ${ev.length}번 · ${loud(p)}</span></span></button>`}).join('');
+}
+$('#clips').addEventListener('click',async e=>{
+  const b=e.target.closest('button');if(!b)return;
+  const c=curClips.find(x=>x.id===+b.dataset.id);if(!c)return;
+  if(b.classList.contains('playing')){audio.pause();return}
+  document.querySelectorAll('#clips button').forEach(x=>{x.classList.remove('playing');x.querySelector('.pl').textContent='▶'});
+  const u=URL.createObjectURL(c.blob);urls.push(u);audio.src=u;
+  try{await audio.play();b.classList.add('playing');b.querySelector('.pl').textContent='❚❚'}catch(_){toast('재생하지 못했어요.')}
+});
+audio.addEventListener('pause',()=>document.querySelectorAll('#clips button.playing').forEach(x=>{x.classList.remove('playing');x.querySelector('.pl').textContent='▶'}));
+audio.addEventListener('ended',()=>audio.dispatchEvent(new Event('pause')));
+
+/* 예시 리포트: 23:40~07:10, 새벽 2시 반과 4시 40분~5시 반에 코골이 */
+function demoSession(){
+  const st0=new Date();st0.setDate(st0.getDate()-1);st0.setHours(23,40,0,0);
+  const start=st0.getTime(),end=start+450*60000,ev=[];
+  const burst=(atMin,lenMin,p)=>{for(let t=start+atMin*60000;t<start+(atMin+lenMin)*60000;t+=4200+Math.random()*1200)ev.push({t,d:+(0.8+Math.random()).toFixed(1),p:Math.round(p+Math.random()*6-3)})};
+  burst(170,4,13);burst(300,6,17);burst(318,9,22);burst(340,5,15);burst(65,1.5,10);
+  return{id:0,start,end,events:ev,levels:[],gaps:[],other:31,sens:10};
+}
+
+/* ---------- 홈 ---------- */
+async function renderHome(){
+  const ss=await allSessions();
+  if(!ss.length){$('#hist').innerHTML='<p class="sub">아직 기록이 없어요. 오늘 밤 첫 측정을 해 보세요.</p>';return}
+  $('#hist').innerHTML=ss.map(s=>{const a=analyze(s),[gt,gc]=grade(a.score);
+    return`<button data-id="${s.id}"><span><b>${day(s.start)}</b><span>${hm(s.start)}~${hm(s.end)} · 코골이 ${dur(a.snoreMin)} · ${gt}</span></span><span class="sc" style="color:${gc}">${a.score}</span></button>`}).join('');
+}
+$('#hist').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const ss=await allSessions();const s=ss.find(x=>x.id===+b.dataset.id);if(s)openReport(s)});
+$('#startBtn').addEventListener('click',start);
+$('#stopBtn').addEventListener('click',stop);
+$('#demoBtn').addEventListener('click',()=>openReport(demoSession(),true));
+$('#backBtn').addEventListener('click',()=>{audio.pause();renderHome();show('home')});
+$('#dimBtn').addEventListener('click',()=>{$('#dimClock').textContent=hm(Date.now());$('#dim').classList.add('on')});
+$('#dim').addEventListener('click',()=>$('#dim').classList.remove('on'));
+let modalOk=null;
+$('#delBtn').addEventListener('click',()=>{
+  if(!cur||!cur.id){toast('예시 데이터는 삭제할 게 없어요.');return}
+  $('#mText').textContent=`${day(cur.start)} 기록과 녹음을 모두 지울까요? 되돌릴 수 없어요.`;$('#modal').classList.add('on');
+  modalOk=async()=>{await delSession(cur.id);audio.pause();await renderHome();show('home');toast('기록을 지웠어요.')};
+});
+$('#mNo').addEventListener('click',()=>$('#modal').classList.remove('on'));
+$('#mYes').addEventListener('click',async()=>{$('#modal').classList.remove('on');if(modalOk)await modalOk();modalOk=null});
+
+openDB().then(d=>{db=d;renderHome()}).catch(()=>toast('이 브라우저에서는 기록을 저장할 수 없어요.'));
+}
+</script>
+</body>
+</html>
