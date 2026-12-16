@@ -101,6 +101,8 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--soft);outline-o
 .axis{display:flex;justify-content:space-between;font-size:12px;color:var(--sub);margin-top:6px}
 .legend{display:flex;gap:14px;font-size:12px;color:var(--sub);margin-top:8px;flex-wrap:wrap}.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
 .clips{display:grid;gap:6px}.clips button{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:10px 14px}
+.ep{background:var(--card);border-radius:18px;padding:14px}.ep h3{font-size:16px;margin:0}.ep p{margin:2px 0 8px}.ep button{background:var(--bg);margin-top:6px}
+.ep summary{display:flex;align-items:center;min-height:44px;font-size:14px;color:var(--sub);cursor:pointer}.ep summary:focus-visible{outline:2px solid var(--soft);outline-offset:2px}
 .clips .pl{width:34px;height:34px;border-radius:50%;background:var(--snore);color:#1d0e08;display:grid;place-items:center;font-size:13px;flex:none}
 .clips button.playing .pl{background:var(--ink)}
 .note{font-size:13px;color:var(--mid);margin:12px 0 0}
@@ -164,7 +166,7 @@ function buzz(){
 }
 
 /* ---------- 측정 ---------- */
-let S=null,st=null,ctx,stream,an,tbuf,fbuf,timer,rec=null,segTimer,segs=[],wake=null,stopping=false,clipCount=0,saves=[];
+let S=null,st=null,ctx,stream,an,tbuf,fbuf,timer,rec=null,segTimer,segs=[],wake=null,stopping=false,clipCount=0,saving=Promise.resolve(),kept=new Map();// kept: 구간 시작 시각 → 남겨 둔 녹음
 const hist=[];// 실시간 그래프용 [db,floor,th,isSnore]
 
 async function wakeOn(){
@@ -188,7 +190,7 @@ async function start(){
   S={id:now,start:now,end:now,events:[],levels:[],gaps:[],other:0,sens,wake:wakeMode,wakes:0};
   lastBuzz=0;$('#wakeInfo').textContent=wakeMode?'깨우기 모드 켜짐 · 코골이가 들리면 진동해요':'';
   st={floor:null,inEv:false,evStart:0,above:0,below:0,peak:-100,lo:0,n:0,cands:[],mSum:0,mN:0,mStart:now,last:now};
-  stopping=false;clipCount=0;segs=[];saves=[];hist.length=0;
+  stopping=false;clipCount=0;segs=[];saving=Promise.resolve();kept=new Map();hist.length=0;
   $('#recStart').textContent=hm(now);$('#cSnore').textContent=0;$('#cOther').textContent=0;$('#cClip').textContent=0;
   show('rec');sizeCanvas();
   timer=setInterval(tick,100);
@@ -207,7 +209,8 @@ function tick(){
   for(let i=1;i<fbuf.length;i++){const f=i*hz;if(f>4000)break;const p=Math.pow(10,fbuf[i]/10);all+=p;if(f>=60&&f<=500)lo+=p}
   const ratio=all?lo/all:0;
   // 배경 소음(바닥값) 추적: 조용할 땐 따라 내려가고, 계속 시끄러우면 천천히 올라감
-  if(st.floor===null)st.floor=d;
+  if(d<-100){}// 마이크가 막 켜졌을 때의 완전 무음은 배경 소음으로 치지 않음
+  else if(st.floor===null)st.floor=d;
   else if(d<st.floor+3)st.floor+=(d-st.floor)*0.02;else st.floor+=0.01;
   const th=st.floor+sens;
   if(!st.inEv){
@@ -248,7 +251,17 @@ function endEv(t){
   buzz();
 }
 
-/* 10초 단위로 녹음해 두고, 코골이가 들어간 조각만 저장 */
+/* 1분 안에 이어진 코골이는 한 구간으로 묶음 */
+function groupEps(events){
+  const eps=[];
+  for(const e of events.slice().sort((a,b)=>a.t-b.t)){const l=eps[eps.length-1],end=e.t+e.d*1000;if(l&&e.t-l.e<60000){l.e=Math.max(l.e,end);l.n++;l.p+=e.p}else eps.push({s:e.t,e:end,n:1,p:e.p})}
+  return eps;
+}
+const eventsIn=(events,c)=>events.filter(e=>e.t+e.d*1000>=c.t&&e.t<=c.end);
+const peakOf=ev=>ev.reduce((m,e)=>Math.max(m,e.p),0);
+
+/* 10초 단위로 녹음해 두고, 구간마다 가장 크게 곤 조각만 저장 */
+const CLIPS_PER_EP=2;
 function startSeg(){
   if(!window.MediaRecorder||!stream)return;
   let r;try{r=new MediaRecorder(stream,{audioBitsPerSecond:24000})}catch(e){try{r=new MediaRecorder(stream)}catch(_){return}}
@@ -260,13 +273,27 @@ function startSeg(){
 }
 function flushSegs(final){
   while(segs.length>(final?0:3)){
-    const g=segs.shift();
-    const hit=S.events.some(e=>e.t+e.d*1000>=g.t&&e.t<=g.end);
-    if(hit&&clipCount<300&&db&&g.blob.size){
-      clipCount++;$('#cClip').textContent=clipCount;
-      saves.push(rq(store('clips','readwrite').add({sid:S.id,t:g.t,end:g.end,blob:g.blob})).catch(()=>{}));
-    }
+    const g=segs.shift(),ev=eventsIn(S.events,g);
+    if(!ev.length||!db||!g.blob.size)continue;
+    const ep=groupEps(S.events).find(x=>ev[0].t>=x.s&&ev[0].t<=x.e),sid=S.id,list=kept;
+    saving=saving.then(()=>keepClip(list,sid,ep.s,g,peakOf(ev)));
   }
+}
+/* 자리가 남으면 저장하고, 다 찼으면 더 큰 소리일 때만 가장 작은 것과 바꿈 */
+async function keepClip(list,sid,key,g,p){
+  const cur=list.get(key)||[];
+  const old=cur.length>=CLIPS_PER_EP?cur.reduce((a,b)=>b.p<a.p?b:a):null;
+  if(old&&p<=old.p)return;
+  try{
+    const id=await new Promise((ok,no)=>{
+      const tx=db.transaction('clips','readwrite'),o=tx.objectStore('clips');
+      if(old)o.delete(old.id);
+      const r=o.add({sid,t:g.t,end:g.end,blob:g.blob});
+      tx.oncomplete=()=>ok(r.result);tx.onerror=tx.onabort=()=>no(tx.error);
+    });
+    list.set(key,cur.filter(c=>c!==old).concat({id,p}));
+    if(!old)$('#cClip').textContent=++clipCount;
+  }catch(e){}
 }
 
 async function stop(){
@@ -274,7 +301,7 @@ async function stop(){
   clearInterval(timer);clearTimeout(segTimer);
   if(st.inEv)endEv(Date.now());
   if(rec&&rec.state!=='inactive')await new Promise(ok=>{rec.addEventListener('stop',ok,{once:true});rec.stop()});
-  flushSegs(true);await Promise.all(saves);
+  flushSegs(true);await saving;
   if(st.mN)S.levels.push(Math.round(st.mSum/st.mN));
   S.end=Date.now();
   stream.getTracks().forEach(t=>t.stop());try{await ctx.close()}catch(e){}
@@ -301,7 +328,7 @@ function draw(){
 let cur=null,curClips=[],urls=[],audio=new Audio(),selBin=-1;
 function analyze(s){
   const ev=s.events.slice().sort((a,b)=>a.t-b.t);
-  const eps=[];for(const e of ev){const l=eps[eps.length-1];if(l&&e.t-l.e<60000){l.e=e.t+e.d*1000;l.n++;l.p+=e.p}else eps.push({s:e.t,e:e.t+e.d*1000,n:1,p:e.p})}
+  const eps=groupEps(ev);
   const snoreMin=eps.reduce((a,x)=>a+(x.e-x.s),0)/60000;
   const gapMin=s.gaps.reduce((a,g)=>a+(g[1]-g[0]),0)/60000;
   const totalMin=Math.max(0,(s.end-s.start)/60000-gapMin);
@@ -331,19 +358,26 @@ async function openReport(s,demo){
     <div class="kv"><div><b>${dur(a.totalMin)}</b><span>측정 시간</span></div><div><b>${dur(a.snoreMin)}</b><span>코골이 시간</span></div><div><b>${a.pct.toFixed(1)}%</b><span>코골이 비율</span></div></div>
     <div class="chart"><div class="bars" id="bars">${bins.map((b,i)=>`<button data-i="${i}" aria-label="${hm(s.start+i*bin)} 코골이 ${Math.round(b.sec)}초"><i style="height:${b.sec?Math.max(4,b.sec/mx*100):0}%;${b.n?'background:'+binColor(b.p/b.n):''}"></i></button>`).join('')}</div>
       <div class="axis"><span>${hm(s.start)}</span>${ticks.filter((t,i)=>i%step===0).map(t=>`<span>${hm(t)}</span>`).join('')}<span>${hm(s.end)}</span></div>
-      <div class="legend"><span><i style="background:#ffd27a"></i>약하게</span><span><i style="background:#ffb35c"></i>보통</span><span><i style="background:#ff7a59"></i>크게</span><span>막대를 누르면 그 시간대 녹음만 보여요</span></div></div>
+      <div class="legend"><span><i style="background:#ffd27a"></i>약하게</span><span><i style="background:#ffb35c"></i>보통</span><span><i style="background:#ff7a59"></i>크게</span><span>막대를 누르면 그 시간대 코골이만 보여요</span></div></div>
     ${s.wake?`<p class="note" style="color:var(--sub)">깨우기 모드로 측정했어요 · 진동으로 ${s.wakes||0}번 깨웠어요.</p>`:''}
     ${a.gapMin>=1?`<p class="note">측정이 ${dur(a.gapMin)} 동안 멈췄어요. 화면이 꺼졌거나 다른 앱으로 넘어갔을 수 있어요.</p>`:''}`;
   $('#bars').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const i=+b.dataset.i;selBin=selBin===i?-1:i;document.querySelectorAll('#bars button').forEach(x=>x.classList.toggle('sel',+x.dataset.i===selBin));renderClips(bin)});
   renderClips(bin);show('report');
 }
+function clipRow(c){
+  const ev=eventsIn(cur.events,c);
+  return`<button data-id="${c.id}"><span class="pl">▶</span><span><b>${hm(c.t)}</b> <span class="sub">${Math.round((c.end-c.t)/1000)}초 · 코골이 ${ev.length}번 · ${loud(peakOf(ev))}</span></span></button>`;
+}
 function renderClips(bin){
-  const s=cur;let list=curClips;
-  if(selBin>=0){const a=s.start+selBin*bin,b=a+bin;list=curClips.filter(c=>c.end>=a&&c.t<b)}
-  $('#clipTitle').textContent=selBin>=0?`${hm(s.start+selBin*bin)} 녹음`:'녹음 듣기';
-  if(!list.length){$('#clips').innerHTML=`<p class="sub">${curClips.length?'이 시간대에는 저장된 녹음이 없어요.':'저장된 녹음이 없어요.'}</p>`;return}
-  $('#clips').innerHTML=list.map(c=>{const ev=s.events.filter(e=>e.t+e.d*1000>=c.t&&e.t<=c.end);const p=ev.length?Math.max(...ev.map(e=>e.p)):0;
-    return`<button data-id="${c.id}"><span class="pl">▶</span><span><b>${hm(c.t)}</b> <span class="sub">${Math.round((c.end-c.t)/1000)}초 · 코골이 ${ev.length}번 · ${loud(p)}</span></span></button>`}).join('');
+  const s=cur;let eps=groupEps(s.events);
+  if(selBin>=0){const a=s.start+selBin*bin,b=a+bin;eps=eps.filter(x=>x.e>=a&&x.s<b)}
+  $('#clipTitle').textContent=selBin>=0?`${hm(s.start+selBin*bin)} 코골이 구간`:'코골이 구간';
+  if(!eps.length){$('#clips').innerHTML=`<p class="sub">${selBin>=0?'이 시간대에는 코골이가 없어요.':'감지된 코골이가 없어요.'}</p>`;return}
+  $('#clips').innerHTML=eps.map(x=>{
+    const byLoud=curClips.filter(c=>c.end>=x.s&&c.t<=x.e).sort((a,b)=>peakOf(eventsIn(s.events,b))-peakOf(eventsIn(s.events,a)));
+    const top=byLoud.slice(0,CLIPS_PER_EP).sort((a,b)=>a.t-b.t),rest=byLoud.slice(CLIPS_PER_EP).sort((a,b)=>a.t-b.t);
+    const len=(x.e-x.s)/1000;
+    return`<section class="ep"><h3>${hm(x.s)} ~ ${hm(x.e)}</h3><p class="sub">${len<60?Math.max(1,Math.round(len))+'초':dur(len/60)} 동안 ${x.n}번 · 평균 ${loud(x.p/x.n)}</p>${top.map(clipRow).join('')||'<p class="sub">저장된 녹음이 없어요.</p>'}${rest.length?`<details><summary>녹음 ${rest.length}개 더 보기</summary>${rest.map(clipRow).join('')}</details>`:''}</section>`}).join('');
 }
 $('#clips').addEventListener('click',async e=>{
   const b=e.target.closest('button');if(!b)return;
